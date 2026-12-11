@@ -76,7 +76,7 @@ def map_pixels_to_palette(image_path):
 
     # Calcular distancia al cuadrado de cada pixel a cada color de la paleta: (N, 1, 3) - (1, 32, 3) -> (N, 32, 3)
     dif = pixels[:, None, :] - PALETA_RGB[None, :, :]
-    dist2 = np.sum(dif * dif, axis=2)  # (N, 32)
+    dist2 = np.multiply(dif, dif, dtype=np.int32).sum(axis=2)  # (N, 32)
     idx_min = np.argmin(dist2, axis=1)  # Índice del color más cercano para cada pixel (N,)
 
     # Conteo por color
