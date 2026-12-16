@@ -54,13 +54,15 @@ Example of the `.txt` file generated for `example.bmp`:
 Run the script from the command line:
 
 ```bash
-python WK_color_analyzer_32.py --carpeta "path/to/your/folder"
+python WK_color_analyzer_32.py --folder "path/to/your/folder"
 ```
 
-### Optional arguments
+Try the included sample with `python WK_color_analyzer_32.py --folder example`. The legacy `--carpeta` option is also supported.
+
+### Arguments
 | Argument | Description | Default |
 |-----------|--------------|----------|
-| `--carpeta` | Folder containing `.bmp` images | *(required)* |
+| `--folder` | Folder containing `.bmp` images | *(required)* |
 | `--ext` | Image file extension (e.g. `.png`, `.jpg`) | `.bmp` |
 
 ---
@@ -91,11 +93,10 @@ Each `.txt` file lists the **32 colors** in the palette and the corresponding **
 
 ```
 .
-├── WK_color_analizer_32.py   # Main script
+├── WK_color_analyzer_32.py   # Main script
 ├── README.md                  # Documentation
 └── example/
-    ├── sample.bmp
-    └── sample.txt
+    └── sample.bmp
 ```
 
 ---

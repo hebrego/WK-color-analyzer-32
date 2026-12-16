@@ -1,19 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Analizador de colores (32 colores) para imágenes BMP en una carpeta.
+"""Analyze images using a 32-color palette and write a text report for each image.
 
-Uso:
-    python analizador_colores_32.py --carpeta "RUTA/A/CARPETA"
-    # Opcional: --ext ".bmp" (por si deseas cambiar extensión en el futuro)
+Usage:
+    python WK_color_analyzer_32.py --folder "path/to/folder"
 
-Salida:
-    Por cada imagen *.bmp se crea un archivo .txt con el mismo nombre en la misma carpeta.
-    El .txt contiene una línea por cada color de la paleta (32 en total):
-        HEX\tporcentaje
-    donde "porcentaje" es el % de píxeles mapeados a ese color (0 a 100 con 2 decimales).
-Requisitos:
-    pip install pillow numpy
+Requirements: pip install pillow numpy
 """
 import argparse
 import os
@@ -21,114 +13,114 @@ import sys
 from PIL import Image
 import numpy as np
 
-# Paleta de 32 colores (Nombre, HEX, Grupo opcional no usado en cálculo)
-PALETA_32 = [
-    ("Blanco", "#FFFFFF", "Neutro"),
-    ("Gris muy claro", "#E0E0E0", "Neutro"),
-    ("Gris claro", "#B0B0B0", "Neutro"),
-    ("Gris medio", "#808080", "Neutro"),
-    ("Gris oscuro", "#404040", "Neutro"),
-    ("Negro", "#000000", "Neutro"),
-    ("Marrón claro", "#CD853F", "Tierra"),
-    ("Marrón oscuro", "#5C4033", "Tierra"),
-    ("Beige / piel claro", "#F5DEB3", "Piel"),
-    ("Piel media / salmón", "#FFA07A", "Piel"),
-    ("Rosa claro", "#FFC0CB", "Piel"),
-    ("Rojo", "#FF0000", "Cálido"),
-    ("Rojo oscuro", "#8B0000", "Cálido"),
-    ("Naranja", "#FFA500", "Cálido"),
-    ("Amarillo claro", "#FFFF99", "Cálido"),
-    ("Amarillo", "#FFFF00", "Cálido"),
-    ("Dorado", "#FFD700", "Cálido"),
-    ("Verde claro", "#98FB98", "Frío"),
-    ("Verde medio", "#008000", "Frío"),
-    ("Verde oscuro", "#013220", "Frío"),
-    ("Verde oliva", "#808000", "Tierra"),
-    ("Turquesa claro", "#40E0D0", "Frío"),
-    ("Azul celeste", "#87CEEB", "Frío"),
-    ("Azul claro", "#ADD8E6", "Frío"),
-    ("Azul medio", "#0000FF", "Frío"),
-    ("Azul oscuro / Marino", "#00008B", "Frío"),
-    ("Cian", "#00FFFF", "Frío"),
-    ("Lavanda", "#E6E6FA", "Frío suave"),
-    ("Violeta claro", "#C8A2C8", "Frío"),
-    ("Violeta / Púrpura", "#8A2BE2", "Frío intenso"),
-    ("Magenta / Fucsia", "#FF00FF", "Cálido fuerte"),
-    ("Borgoña / Vino", "#800020", "Cálido oscuro"),
+# 32-color palette (name, hex value, optional group)
+PALETTE_32 = [
+    ("White", "#FFFFFF", "Neutral"),
+    ("Very light gray", "#E0E0E0", "Neutral"),
+    ("Light gray", "#B0B0B0", "Neutral"),
+    ("Medium gray", "#808080", "Neutral"),
+    ("Dark gray", "#404040", "Neutral"),
+    ("Black", "#000000", "Neutral"),
+    ("Light brown", "#CD853F", "Earth"),
+    ("Dark brown", "#5C4033", "Earth"),
+    ("Beige / light skin", "#F5DEB3", "Skin"),
+    ("Medium skin / salmon", "#FFA07A", "Skin"),
+    ("Light pink", "#FFC0CB", "Skin"),
+    ("Red", "#FF0000", "Warm"),
+    ("Dark red", "#8B0000", "Warm"),
+    ("Orange", "#FFA500", "Warm"),
+    ("Light yellow", "#FFFF99", "Warm"),
+    ("Yellow", "#FFFF00", "Warm"),
+    ("Gold", "#FFD700", "Warm"),
+    ("Light green", "#98FB98", "Cool"),
+    ("Medium green", "#008000", "Cool"),
+    ("Dark green", "#013220", "Cool"),
+    ("Olive green", "#808000", "Earth"),
+    ("Light turquoise", "#40E0D0", "Cool"),
+    ("Sky blue", "#87CEEB", "Cool"),
+    ("Light blue", "#ADD8E6", "Cool"),
+    ("Blue", "#0000FF", "Cool"),
+    ("Navy blue", "#00008B", "Cool"),
+    ("Cyan", "#00FFFF", "Cool"),
+    ("Lavender", "#E6E6FA", "Soft cool"),
+    ("Light violet", "#C8A2C8", "Cool"),
+    ("Violet / purple", "#8A2BE2", "Intense cool"),
+    ("Magenta / fuchsia", "#FF00FF", "Strong warm"),
+    ("Burgundy / wine", "#800020", "Dark warm"),
 ]
 
 def hex_to_rgb(hex_str):
     hex_str = hex_str.lstrip('#')
     return tuple(int(hex_str[i:i+2], 16) for i in (0, 2, 4))
 
-# Matriz (32 x 3) con los RGB de la paleta para vectorizar distancias
-PALETA_RGB = np.array([hex_to_rgb(hx) for _, hx, _ in PALETA_32], dtype=np.int16)
-PALETA_HEX = [hx for _, hx, _ in PALETA_32]
+# Palette RGB values (32 x 3) for vectorized distance calculations
+PALETTE_RGB = np.array([hex_to_rgb(hx) for _, hx, _ in PALETTE_32], dtype=np.int16)
+PALETTE_HEX = [hx for _, hx, _ in PALETTE_32]
 
 def map_pixels_to_palette(image_path):
-    """Carga la imagen, convierte a RGB y mapea cada píxel al color más cercano de la paleta (distancia Euclidiana RGB)."""
+    """Load an image and map each pixel to the nearest palette color in RGB space."""
     with Image.open(image_path) as im:
-        im = im.convert('RGB')  # Asegurar RGB
+        im = im.convert('RGB')  # Ensure RGB
         arr = np.array(im, dtype=np.int16)  # (H, W, 3)
     
     h, w, _ = arr.shape
     pixels = arr.reshape(-1, 3)  # (N, 3)
 
-    # Calcular distancia al cuadrado de cada pixel a cada color de la paleta: (N, 1, 3) - (1, 32, 3) -> (N, 32, 3)
-    dif = pixels[:, None, :] - PALETA_RGB[None, :, :]
+    # Calculate squared distances: (N, 1, 3) - (1, 32, 3) -> (N, 32, 3)
+    dif = pixels[:, None, :] - PALETTE_RGB[None, :, :]
     dist2 = np.multiply(dif, dif, dtype=np.int32).sum(axis=2)  # (N, 32)
-    idx_min = np.argmin(dist2, axis=1)  # Índice del color más cercano para cada pixel (N,)
+    idx_min = np.argmin(dist2, axis=1)  # Index of the nearest color for each pixel (N,)
 
-    # Conteo por color
-    counts = np.bincount(idx_min, minlength=len(PALETA_32)).astype(np.int64)
+    # Count pixels per color
+    counts = np.bincount(idx_min, minlength=len(PALETTE_32)).astype(np.int64)
     total = counts.sum()
     if total == 0:
-        porcentajes = np.zeros(len(PALETA_32), dtype=np.float64)
+        percentages = np.zeros(len(PALETTE_32), dtype=np.float64)
     else:
-        porcentajes = (counts / total) * 100.0
+        percentages = (counts / total) * 100.0
 
-    # Ajuste numérico para que sumen 100.00 con dos decimales
-    porcentajes_red = np.round(porcentajes, 2)
-    diff = 100.00 - porcentajes_red.sum()
+    # Adjust rounding so percentages sum to 100.00
+    rounded_percentages = np.round(percentages, 2)
+    diff = 100.00 - rounded_percentages.sum()
     if abs(diff) >= 0.01:
-        max_idx = np.argmax(porcentajes_red)
-        porcentajes_red[max_idx] = np.round(porcentajes_red[max_idx] + diff, 2)
-    return porcentajes_red
+        max_idx = np.argmax(rounded_percentages)
+        rounded_percentages[max_idx] = np.round(rounded_percentages[max_idx] + diff, 2)
+    return rounded_percentages
 
-def escribir_reporte_txt(img_path, porcentajes):
+def write_text_report(img_path, percentages):
     base, ext = os.path.splitext(img_path)
     out_path = base + ".txt"
     with open(out_path, 'w', encoding='utf-8') as f:
-        for hx, p in zip(PALETA_HEX, porcentajes):
+        for hx, p in zip(PALETTE_HEX, percentages):
             f.write(f"{hx}\t{p:.2f}\n")
     return out_path
 
 def main():
-    parser = argparse.ArgumentParser(description="Mapea colores de imágenes BMP a una paleta de 32 colores y genera reportes .txt.")
-    parser.add_argument("--carpeta", type=str, required=True, help="Ruta a la carpeta con imágenes .bmp")
-    parser.add_argument("--ext", type=str, default=".bmp", help="Extensión a procesar (default: .bmp)")
+    parser = argparse.ArgumentParser(description="Map image colors to a 32-color palette and generate text reports.")
+    parser.add_argument("--folder", "--carpeta", dest="folder", type=str, required=True, help="Path to the folder containing images")
+    parser.add_argument("--ext", type=str, default=".bmp", help="Image extension to process (default: .bmp)")
     args = parser.parse_args()
 
-    carpeta = args.carpeta
+    folder = args.folder
     ext = args.ext.lower()
 
-    if not os.path.isdir(carpeta):
-        print(f"ERROR: La ruta no es una carpeta válida: {carpeta}", file=sys.stderr)
+    if not os.path.isdir(folder):
+        print(f"ERROR: The path is not a valid folder: {folder}", file=sys.stderr)
         sys.exit(1)
 
-    archivos = [os.path.join(carpeta, f) for f in os.listdir(carpeta) if f.lower().endswith(ext)]
-    if not archivos:
-        print(f"No se encontraron archivos con extensión {ext} en {carpeta}.")
+    files = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith(ext)]
+    if not files:
+        print(f"No files with extension {ext} were found in {folder}.")
         sys.exit(0)
 
-    print(f"Procesando {len(archivos)} archivo(s) con extensión {ext} en: {carpeta}")
-    for img_path in archivos:
+    print(f"Processing {len(files)} file(s) with extension {ext} in: {folder}")
+    for img_path in files:
         try:
-            porcentajes = map_pixels_to_palette(img_path)
-            out_path = escribir_reporte_txt(img_path, porcentajes)
+            percentages = map_pixels_to_palette(img_path)
+            out_path = write_text_report(img_path, percentages)
             print(f"OK: {os.path.basename(img_path)} -> {os.path.basename(out_path)}")
         except Exception as e:
-            print(f"ERROR con {img_path}: {e}", file=sys.stderr)
+            print(f"ERROR processing {img_path}: {e}", file=sys.stderr)
 
 if __name__ == "__main__":
     main()
